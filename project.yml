@@ -31,6 +31,8 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSSupportsLiveActivities: true
         NSAppleMusicUsageDescription: Your pet can show the song you're playing in Apple Music and dance to it. This stays on your phone.
+        NSLocationWhenInUseUsageDescription: IslandPet saves where home is, so your pet knows when you leave and come back. Only that one spot is kept, on your phone.
+        NSLocationAlwaysAndWhenInUseUsageDescription: With Always, your pet notices you leaving and arriving home even when IslandPet is closed. No location history is kept and nothing leaves your phone.
         UILaunchScreen: {}
         UIUserInterfaceStyle: Dark
         UISupportedInterfaceOrientations:

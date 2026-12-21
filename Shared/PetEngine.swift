@@ -125,6 +125,47 @@ enum PetEngine {
         }
     }
 
+    /// Set by the app: current battery level (0...1) and whether it's charging.
+    static var batteryProvider: (@MainActor () -> (level: Float, charging: Bool)?)?
+
+    /// Automatic senses (no automation needed): every time the dog wakes up
+    /// for any reason it glances at the battery, and infers charger naps,
+    /// low-battery panic and a morning wake-up (first unplug after 4 AM).
+    /// Automations, if you add them, just make these instant.
+    static func withBattery(_ pet: PetState, at now: Date) async -> PetState {
+        guard let provider = batteryProvider,
+              let battery = await MainActor.run(body: { provider() }) else { return pet }
+        var s = pet
+        let cal = Calendar.current
+        if battery.charging != s.charging {
+            EventLog.append(PetEvent(kind: battery.charging ? .chargerOn : .chargerOff, at: now, note: "auto"))
+            s = s.charger(connected: battery.charging, at: now)
+            let hour = cal.component(.hour, from: now)
+            let wokeToday = EventLog.all().contains { $0.kind == .wokeUp && cal.isDate($0.at, inSameDayAs: now) }
+            if !battery.charging, (4..<12).contains(hour), !wokeToday {
+                EventLog.append(PetEvent(kind: .wokeUp, at: now, note: "auto"))
+                s = s.wokeUp(at: now)
+            }
+        }
+        let recentlyPanicked = (EventLog.last(.batteryLow)?.at ?? .distantPast) > now.addingTimeInterval(-3 * 3600)
+        if !battery.charging, battery.level >= 0, battery.level < 0.2, !recentlyPanicked {
+            EventLog.append(PetEvent(kind: .batteryLow, at: now, note: "auto"))
+            s = s.batteryLow(at: now)
+        }
+        return s
+    }
+
+    /// Home sense used by both the geofence and the automations; whichever
+    /// comes first wins, the other is ignored.
+    static func senseHome(arriving: Bool) async {
+        let pet = current()
+        if arriving, pet.awaySince == nil { return }
+        if !arriving, pet.awaySince != nil { return }
+        await apply(event: arriving ? .arrivedHome : .leftHome) { pet, now in
+            arriving ? pet.arrivedHome(at: now) : pet.leftHome(at: now)
+        }
+    }
+
     /// Set by the app: plays the Lost & found bark.
     static var barkHandler: (@MainActor () async -> Void)?
 
@@ -152,6 +193,7 @@ enum PetEngine {
         let now = Date()
         if let event { EventLog.append(PetEvent(kind: event, at: now, note: note)) }
         var pet = await withNowPlaying(change(current(), now))
+        pet = await withBattery(pet, at: now)
         pet = PetBrain.mull(pet, at: now, allowSpontaneous: spontaneous)
         save(pet)
         await push(pet)

@@ -13,6 +13,10 @@ struct IslandPetApp: App {
         // app's process, so they get the song too.
         PetEngine.nowPlayingProvider = { NowPlayingReader.read() }
         PetEngine.barkHandler = { await Barker.bark() }
+        PetEngine.batteryProvider = { BatteryReader.read() }
+        // Create the geofence listener at launch so iOS can deliver
+        // leave/arrive events even when it relaunches us in the background.
+        _ = HomeSensor.shared
         // If the Music Started automation launched us in the background, start
         // following Apple Music right away (when Live song sync is on).
         Task { @MainActor in MusicSync.start() }

@@ -110,7 +110,7 @@ struct LeftHomeIntent: LiveActivityIntent {
     static var description = IntentDescription("Use in a 'Leave Home' automation. Your pet waits by the door and counts how long you've been gone.")
     init() {}
     func perform() async throws -> some IntentResult {
-        await PetEngine.sense(.leftHome) { pet, now in pet.leftHome(at: now) }
+        await PetEngine.senseHome(arriving: false)
         return .result()
     }
 }
@@ -120,7 +120,7 @@ struct ArrivedHomeIntent: LiveActivityIntent {
     static var description = IntentDescription("Use in an 'Arrive Home' automation. Your pet greets you at the door.")
     init() {}
     func perform() async throws -> some IntentResult {
-        await PetEngine.sense(.arrivedHome) { pet, now in pet.arrivedHome(at: now) }
+        await PetEngine.senseHome(arriving: true)
         return .result()
     }
 }
@@ -130,6 +130,8 @@ struct WokeUpIntent: LiveActivityIntent {
     static var description = IntentDescription("Use in an 'Alarm is stopped' automation. Your pet wakes up with you and keeps a morning streak.")
     init() {}
     func perform() async throws -> some IntentResult {
+        // Skip if the automatic wake-up guess already greeted you recently.
+        if let last = EventLog.last(.wokeUp), Date().timeIntervalSince(last.at) < 3 * 3600 { return .result() }
         await PetEngine.sense(.wokeUp) { pet, now in pet.wokeUp(at: now) }
         return .result()
     }
