@@ -4,12 +4,40 @@ A tiny pixel dog that lives in your iPhone's Dynamic Island, as a Live Activity.
 
 ![sprites](docs/sprites.png)
 
+![outfits](docs/outfits.png)
+
 - **Moods:** idle, sleepy, hungry, happy. Hunger rises over time on its own.
 - **Dynamic Island:** compact view shows the dog (and a live hunger ring);
   long-press for the expanded view with **Feed** and **Play** buttons
   (interactive Live Activity via App Intents).
+- **A mind of its own:** the dog has a personality, decides what it wants
+  (snack, play, nap, company…), shares thoughts, and sometimes does tricks by
+  itself. Uses Apple Intelligence's on-device model when available, otherwise
+  a built-in rule brain. It can only choose moods, thoughts and known tricks.
+- **Senses** (Shortcuts automations): waits at the door with a live "time
+  away" counter, wakes up with your alarm (morning streak), naps on the
+  charger, panics at low battery.
+- **Music Buddy:** headphones on when your music app opens; with Apple Music
+  it shows the song with a live progress bar and dances to the genre.
+  Optional *Live song sync* follows Lock Screen skips. Bedtime music timer.
+- **Lost & found:** "Hey Siri, where's IslandPet?" makes the phone bark, even on silent.
+- **Outfits:** seasonal coats (winter scarf, spring flower, summer tan,
+  monsoon raincoat, autumn leaf), Santa hat in December, diya at Diwali,
+  New Year fireworks, party hat on your birthday and adoption day.
+- **Siri tricks:** "Tell IslandPet to roll over". High five, spin and play
+  dead unlock as the dog grows.
+- **Journal:** evening mood check-in (also in the island), mood calendar,
+  sleep guess, morning streak, daily diary written by the dog.
+- **Pixel postcard:** a 1080×1920 story card of your dog to share.
 - **App:** name the pet, see its stats, and one tap **Summon** to put it in the island.
 - **Lock Screen:** the same Live Activity, with buttons.
+
+### Privacy
+
+No networking code at all (the CI build fails if any appears), data stored
+with iOS Data Protection in the app's sandbox, the AI runs on-device only,
+senses only report what your own automations send, and Settings has an
+"erase everything" button.
 
 Built for iPhone 17 Pro, works on any Dynamic Island iPhone on iOS 17.2+.
 
