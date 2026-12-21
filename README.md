@@ -1,11 +1,11 @@
 # IslandPet
 
-A tiny pixel cat that lives in your iPhone's Dynamic Island, as a Live Activity.
+A tiny pixel dog that lives in your iPhone's Dynamic Island, as a Live Activity.
 
 ![sprites](docs/sprites.png)
 
 - **Moods:** idle, sleepy, hungry, happy. Hunger rises over time on its own.
-- **Dynamic Island:** compact view shows the cat (and a live hunger ring);
+- **Dynamic Island:** compact view shows the dog (and a live hunger ring);
   long-press for the expanded view with **Feed** and **Play** buttons
   (interactive Live Activity via App Intents).
 - **App:** name the pet, see its stats, and one tap **Summon** to put it in the island.
@@ -19,14 +19,14 @@ Built for iPhone 17 Pro, works on any Dynamic Island iPhone on iOS 17.2+.
 - Hunger is stored as a snapshot plus a rate, and the bar is a
   `ProgressView(timerInterval:)`, so it fills up live with zero updates.
 - The Live Activity's *stale date* is set to the next moment the mood should
-  change, so iOS re-renders it then (e.g. the cat turns hungry by itself).
+  change, so iOS re-renders it then (e.g. the dog turns hungry by itself).
 - The Feed/Play buttons are `LiveActivityIntent`s, which run in the app's own
   process and update the activity directly.
 - A best-effort background refresh nudges the mood every so often.
 
 ### The 8-hour limit
 
-iOS ends Live Activities after 8 hours (they stay on the Lock Screen a bit longer). To bring the cat back:
+iOS ends Live Activities after 8 hours (they stay on the Lock Screen a bit longer). To bring the dog back:
 
 - Open the app: with **Auto-summon** on (default) it reappears immediately, or tap **Summon**.
 - Siri / Shortcuts: "Summon IslandPet". You can add a Shortcuts **automation**

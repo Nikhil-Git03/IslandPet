@@ -1,6 +1,6 @@
 import Foundation
 
-/// The four moods the cat can be in.
+/// The four moods the dog can be in.
 enum PetMood: String, Codable, Hashable, CaseIterable {
     case idle, sleepy, hungry, happy
 

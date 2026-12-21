@@ -26,9 +26,9 @@ function Get-Block([string]$pattern) {
 $head = Get-Block 'static let head: \[String\] ='
 $body = Get-Block 'static let body: \[String\] ='
 $moods = 'idle', 'sleepy', 'hungry', 'happy'
-$cats = [ordered]@{}
-foreach ($mood in $moods) { $cats[$mood] = @($head) + @(Get-Block "\.$mood\:") + @($body) }
-$acc = @{ sleepy = Get-Block 'static let zzz: \[String\] ='; hungry = Get-Block 'static let fish: \[String\] ='; happy = Get-Block 'static let heart: \[String\] =' }
+$pets = [ordered]@{}
+foreach ($mood in $moods) { $pets[$mood] = @($head) + @(Get-Block "\.$mood\:") + @($body) }
+$acc = @{ sleepy = Get-Block 'static let zzz: \[String\] ='; hungry = Get-Block 'static let bone: \[String\] ='; happy = Get-Block 'static let heart: \[String\] =' }
 
 function Draw-Sprite($g, $rows, [int]$x0, [int]$y0, [int]$cell) {
     for ($y = 0; $y -lt $rows.Count; $y++) {
@@ -46,8 +46,8 @@ function Draw-Sprite($g, $rows, [int]$x0, [int]$y0, [int]$cell) {
 }
 
 # Sanity: every row the same width.
-foreach ($k in $cats.Keys) {
-    $widths = $cats[$k] | ForEach-Object { $_.Length } | Sort-Object -Unique
+foreach ($k in $pets.Keys) {
+    $widths = $pets[$k] | ForEach-Object { $_.Length } | Sort-Object -Unique
     if ($widths.Count -ne 1) { throw "Mood $k has uneven rows: $($widths -join ',')" }
 }
 
@@ -62,9 +62,9 @@ $font = New-Object System.Drawing.Font "Consolas", 16
 $i = 0
 foreach ($mood in $moods) {
     $x0 = $pad + $i * (16 * $cell + $pad)
-    Draw-Sprite $g $cats[$mood] $x0 $pad $cell
+    Draw-Sprite $g $pets[$mood] $x0 $pad $cell
     if ($acc.ContainsKey($mood)) { Draw-Sprite $g $acc[$mood] ($x0 + 16 * $cell - 3 * $cell) ($pad - 2 * $cell) ([int]($cell / 2.5)) }
-    Draw-Sprite $g $cats[$mood] $x0 (16 * $cell + $pad + 40) 3
+    Draw-Sprite $g $pets[$mood] $x0 (16 * $cell + $pad + 40) 3
     $g.DrawString($mood, $font, [System.Drawing.Brushes]::Gray, ($x0 + 70), (16 * $cell + $pad + 50))
     $i++
 }
@@ -72,11 +72,11 @@ New-Item -ItemType Directory -Force (Split-Path $PreviewOut) | Out-Null
 $bmp.Save($PreviewOut, [System.Drawing.Imaging.ImageFormat]::Png)
 $g.Dispose(); $bmp.Dispose()
 
-# App icon: 1024x1024, opaque black, happy cat centered.
+# App icon: 1024x1024, opaque black, happy dog centered.
 $icon = New-Object System.Drawing.Bitmap 1024, 1024
 $g = [System.Drawing.Graphics]::FromImage($icon)
 $g.Clear([System.Drawing.Color]::Black)
-Draw-Sprite $g $cats['happy'] 128 176 48
+Draw-Sprite $g $pets['happy'] 128 176 48
 Draw-Sprite $g $acc['happy'] 792 24 24
 $iconPath = Join-Path $Root "App/Assets.xcassets/AppIcon.appiconset/AppIcon.png"
 $icon.Save($iconPath, [System.Drawing.Imaging.ImageFormat]::Png)

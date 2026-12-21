@@ -1,73 +1,73 @@
 import SwiftUI
 
-/// Pixel art for the cat. Every sprite is a list of rows; each character is a
+/// Pixel art for the dog. Every sprite is a list of rows; each character is a
 /// palette key and "." is transparent. Colours are chosen to pop on the pure
 /// black of the Dynamic Island: no dark outline, warm mid-tones, bright eyes.
 enum PetSprites {
     static let palette: [Character: Color] = [
-        "O": Color(hex: 0xF5A142), // fur
-        "S": Color(hex: 0xC4692B), // fur shade
-        "H": Color(hex: 0xFFD597), // fur highlight
-        "N": Color(hex: 0xFF8FA8), // nose / inner ear / blush
-        "W": Color(hex: 0xFFF3E0), // muzzle / belly
-        "E": Color(hex: 0xFFFFFF), // eye white
-        "P": Color(hex: 0x2E1A10), // pupil
-        "K": Color(hex: 0x4A2412), // mouth / closed eyes
+        "O": Color(hex: 0xEBAE5E), // golden fur
+        "S": Color(hex: 0xB8743A), // fur shade / tail
+        "D": Color(hex: 0xA8643A), // floppy ears
+        "H": Color(hex: 0xFFDCA6), // fur highlight
+        "N": Color(hex: 0xFF8FA8), // tongue / blush
+        "W": Color(hex: 0xFFF3E0), // muzzle / belly / bone
+        "E": Color(hex: 0xFFFFFF), // eye shine
+        "P": Color(hex: 0x2A1A12), // eye
+        "K": Color(hex: 0x3A2216), // nose / mouth / closed eyes
         "R": Color(hex: 0xFF5C8A), // heart
         "B": Color(hex: 0xA9B2FF), // zzz
-        "F": Color(hex: 0x7FD6FF), // fish
     ]
 
     // 16 x 16. Rows 6...10 are the face and get swapped per mood.
     private static let head: [String] = [
-        "..S..........S..",
-        ".SOS........SOS.",
-        ".ONOS......SONO.",
-        ".ONNOOOOOOOONNO.",
-        ".OHOOOOOOOOOOOO.",
-        ".OOOOOOOOOOOOOO.",
+        "....OOOOOOOO....",
+        "..DOOOOOOOOOOD..",
+        ".DDOHOOOOOOOODD.",
+        "DDDOOOOOOOOOODDD",
+        "DDDOOOOOOOOOODDD",
+        "DDDOOOOOOOOOODDD",
     ]
 
     private static let body: [String] = [
-        "...SOOOOOOOOS...",
-        "..OOOWWWWWWOOO..",
-        ".OOOWWWWWWWWOOOO",
-        ".OSOOWWWWWWOOSOO",
-        "..WW.SSSSSS.WWO.",
+        "...OOOOOOOOOO.S.",
+        "..OOOWWWWWWOOOS.",
+        ".OOOWWWWWWWWOOO.",
+        ".OSOOWWWWWWOOSO.",
+        "..WW.SSSSSS.WW..",
     ]
 
     private static let faces: [PetMood: [String]] = [
         .idle: [
-            ".OOEPOOOOOOPEOO.",
-            ".OOEPOOOOOOPEOO.",
-            ".OOOOOWNNWOOOOO.",
-            ".OOOOWKWWKWOOOO.",
-            "..OOOOWWWWOOOO..",
+            "DDOEPOOOOOOEPODD",
+            "DDOPPOOOOOOPPODD",
+            ".DOOOWWKKWWOOOD.",
+            ".DOOOKWWWWKOOOD.",
+            "..OOOOKKKKOOOO..",
         ],
         .sleepy: [
-            ".OOOOOOOOOOOOOO.",
-            ".OOKKOOOOOOKKOO.",
-            ".OOOOOWNNWOOOOO.",
-            ".OOOOOWKKWOOOOO.",
-            "..OOOOWWWWOOOO..",
+            "DDOOOOOOOOOOOODD",
+            "DDOKKOOOOOOKKODD",
+            ".DOOOWWKKWWOOOD.",
+            ".DOOOWWWWWWOOOD.",
+            "..OOOOWKKWOOOO..",
         ],
         .hungry: [
-            ".OOEEOOOOOOEEOO.",
-            ".OOPEOOOOOOEPOO.",
-            ".OOOOOWNNWOOOOO.",
-            ".OOOOWWKKWWOOOO.",
-            "..OOOOWKNWOOOO..",
+            "DDOEPOOOOOOEPODD",
+            "DDOPPOOOOOOPPODD",
+            ".DOOOWWKKWWOOOD.",
+            ".DOOOWKKKKWOOOD.",
+            "..OOOOWNNWOOOO..",
         ],
         .happy: [
-            ".OOOKOOOOOOKOOO.",
-            ".OOKOKOOOOKOKOO.",
-            ".ONOOOWNNWOOONO.",
-            ".OOOOWKWWKWOOOO.",
-            "..OOOOWKKWOOOO..",
+            "DDOOKOOOOOOKOODD",
+            "DDOKOKOOOOKOKODD",
+            ".DNOOWWKKWWOOND.",
+            ".DOOOKWWWWKOOOD.",
+            "..OOOOKNNKOOOO..",
         ],
     ]
 
-    static func cat(_ mood: PetMood) -> [String] {
+    static func dog(_ mood: PetMood) -> [String] {
         head + (faces[mood] ?? faces[.idle]!) + body
     }
 
@@ -90,19 +90,18 @@ enum PetSprites {
         "BBBB...",
     ]
 
-    static let fish: [String] = [
-        "..FFF..F",
-        ".FFFFFFF",
-        "FKFFFFF.",
-        ".FFFFFFF",
-        "..FFF..F",
+    static let bone: [String] = [
+        "WW....WW",
+        "WWWWWWWW",
+        "WWWWWWWW",
+        "WW....WW",
     ]
 
     static func accessory(_ mood: PetMood) -> [String]? {
         switch mood {
         case .idle: return nil
         case .sleepy: return zzz
-        case .hungry: return fish
+        case .hungry: return bone
         case .happy: return heart
         }
     }
@@ -151,13 +150,13 @@ private struct PixelLayer: Shape {
     }
 }
 
-/// The cat plus its mood accessory (heart / zzz / fish) floating top-right.
+/// The dog plus its mood accessory (heart / zzz / bone) floating top-right.
 struct PetSpriteView: View {
     let mood: PetMood
     var showAccessory = true
 
     var body: some View {
-        PixelArtView(rows: PetSprites.cat(mood))
+        PixelArtView(rows: PetSprites.dog(mood))
             .overlay(alignment: .topTrailing) {
                 if showAccessory, let acc = PetSprites.accessory(mood) {
                     GeometryReader { geo in
