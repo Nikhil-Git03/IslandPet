@@ -84,12 +84,12 @@ function Add-Hat($dogRows, $hatRows) {
     }
     $rows
 }
-$hats = [ordered]@{ santa = Get-Block 'static let santaHat: \[String\] ='; party = Get-Block 'static let partyHat: \[String\] =' }
-$accNames = 'heart', 'zzz', 'bone', 'bolt', 'battery', 'house', 'sun', 'paw', 'star', 'diya', 'fireworks'
+$hats = [ordered]@{ santa = Get-Block 'static let santaHat: \[String\] ='; party = Get-Block 'static let partyHat: \[String\] ='; headphones = Get-Block 'static let headphones: \[String\] ='; winter = Get-Block 'static let winterCoat: \[String\] ='; spring = Get-Block 'static let springCoat: \[String\] ='; monsoon = Get-Block 'static let monsoonCoat: \[String\] ='; autumn = Get-Block 'static let autumnCoat: \[String\] =' }
+$accNames = 'heart', 'zzz', 'bone', 'bolt', 'battery', 'house', 'sun', 'paw', 'star', 'diya', 'fireworks', 'note'
 $cell = 12
-$w2 = 2 * (16 * $cell + 40) + 40
+$w2 = 7 * (16 * $cell + 40) + 40
 $h2 = 20 * $cell + 80 + 140
-$bmp = New-Object System.Drawing.Bitmap ([Math]::Max($w2, 11 * 90 + 40)), $h2
+$bmp = New-Object System.Drawing.Bitmap ([Math]::Max($w2, 12 * 90 + 40)), $h2
 $g = [System.Drawing.Graphics]::FromImage($bmp)
 $g.Clear([System.Drawing.Color]::Black)
 $i = 0

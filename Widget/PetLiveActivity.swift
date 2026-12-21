@@ -58,6 +58,8 @@ struct PetLiveActivity: Widget {
                         ThoughtLine(text: pet.thought)
                         if pet.isAskingMood(at: now) {
                             MoodRow()
+                        } else if let song = pet.song(at: now) {
+                            SongRow(song: song)
                         } else {
                             HungerBar(pet: pet)
                         }
@@ -132,6 +134,29 @@ struct MoodRow: View {
     }
 }
 
+/// "♪ Title · Artist" with a progress bar that runs live through the song.
+struct SongRow: View {
+    let song: NowPlaying
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text("♪ \(song.title)\(song.artist.isEmpty ? "" : " · \(song.artist)")")
+                .font(.system(.caption, design: .monospaced).weight(.semibold))
+                .foregroundStyle(Color(hex: 0x4FC3F7))
+                .lineLimit(1)
+                .privacySensitive()
+            if song.duration > 0 {
+                ProgressView(timerInterval: song.startedAt...song.endsAt, countsDown: false) {
+                    EmptyView()
+                } currentValueLabel: {
+                    EmptyView()
+                }
+                .tint(Color(hex: 0x4FC3F7))
+            }
+        }
+    }
+}
+
 /// Fills up live as the pet gets hungrier (no updates needed).
 struct HungerBar: View {
     let pet: PetState
@@ -156,7 +181,33 @@ struct CompactStatus: View {
     let pose: PetPose
 
     var body: some View {
-        if let away = pet.awaySince, pose.accessory == .house {
+        if let until = pet.sleepTimerUntil, until > Date(), pose.label == "Bedtime tunes" {
+            // Bedtime music countdown.
+            Text(timerInterval: Date()...until, countsDown: true)
+                .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                .monospacedDigit()
+                .foregroundStyle(Color(hex: 0x4FC3F7))
+                .multilineTextAlignment(.trailing)
+                .frame(maxWidth: 46)
+        } else if let song = pet.song(at: Date()), song.duration > 0, pose.hat == .headphones {
+            // Song progress ring.
+            ProgressView(timerInterval: song.startedAt...song.endsAt, countsDown: false) {
+                EmptyView()
+            } currentValueLabel: {
+                EmptyView()
+            }
+            .progressViewStyle(.circular)
+            .tint(Color(hex: 0x4FC3F7))
+            .frame(width: 18, height: 18)
+        } else if let since = pet.musicSince, pose.hat == .headphones {
+            // How long you've been listening.
+            Text(timerInterval: since...since.addingTimeInterval(86400), countsDown: false)
+                .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                .monospacedDigit()
+                .foregroundStyle(Color(hex: 0x4FC3F7))
+                .multilineTextAlignment(.trailing)
+                .frame(maxWidth: 46)
+        } else if let away = pet.awaySince, pose.accessory == .house {
             // Counts up how long you've been gone.
             Text(timerInterval: away...away.addingTimeInterval(7 * 86400), countsDown: false)
                 .font(.system(size: 11, weight: .semibold, design: .monospaced))
@@ -212,6 +263,8 @@ struct LockScreenPetView: View {
                 ThoughtLine(text: pet.thought)
                 if pet.isAskingMood(at: now) {
                     MoodRow()
+                } else if let song = pet.song(at: now) {
+                    SongRow(song: song)
                 } else {
                     HungerBar(pet: pet)
                 }

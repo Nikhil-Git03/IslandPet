@@ -10,6 +10,7 @@ struct Sense: Identifiable {
     let effect: String
     let trigger: String
     let action: String
+    var tip: String? = nil
 }
 
 let senses: [Sense] = [
@@ -31,6 +32,17 @@ let senses: [Sense] = [
     Sense(id: .batteryLow, icon: "battery.25", title: "Low-battery panic",
           effect: "Below 20% it panics and waves at you until you charge.",
           trigger: "Battery Level › Falls Below 20%", action: "Pet Sense: Battery Low"),
+    Sense(id: .musicOn, icon: "headphones", title: "Music Buddy",
+          effect: "Open your music app and the dog puts on headphones, bobs along and times your session.",
+          trigger: "App › choose Spotify / Music / YT Music › Is Opened", action: "Pet Sense: Music Started",
+          tip: "It reacts to the app opening, not the song: iOS doesn't let it see what's playing."),
+    Sense(id: .musicOff, icon: "headphones.slash", title: "Music Buddy (end)",
+          effect: "Leave the music app and it keeps the headphones on 20 more minutes, then logs your music time.",
+          trigger: "App › same music app › Is Closed", action: "Pet Sense: Music Stopped"),
+    Sense(id: .sleepTimer, icon: "moon.zzz.fill", title: "Bedtime music timer",
+          effect: "The dog yawns in its headphones and counts down in the island while you fall asleep to music.",
+          trigger: "Time of Day › your bedtime (or just say \"Hey Siri, bedtime music\")", action: "Start Bedtime Music Timer",
+          tip: "In the same automation, add a \"Wait\" action (same minutes) and then a \"Pause\" action. Shortcuts stops your music, not IslandPet."),
 ]
 
 struct SensesView: View {
@@ -85,6 +97,9 @@ struct SensesView: View {
                     step(3, "Choose \"Run Immediately\", turn off \"Notify When Run\", tap Next")
                     step(4, "Tap \"New Blank Automation\" › Add Action")
                     step(5, "Search \"IslandPet\" and pick \"\(s.action)\". Done!")
+                    if let tip = s.tip {
+                        Text("💡 \(tip)").font(Theme.mono(.caption2)).foregroundStyle(.secondary)
+                    }
                 }
                 .padding(.top, 4)
             }

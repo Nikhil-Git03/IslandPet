@@ -13,6 +13,7 @@ struct PetAttributes: ActivityAttributes {
 
 enum PetEventKind: String, Codable, Hashable {
     case fed, played, leftHome, arrivedHome, wokeUp, chargerOn, chargerOff, batteryLow, trick, mood
+    case musicOn, musicOff, sleepTimer, song
 }
 
 struct PetEvent: Codable, Hashable, Identifiable {
@@ -124,6 +125,25 @@ enum PetEngine {
         }
     }
 
+    /// Set by the app: plays the Lost & found bark.
+    static var barkHandler: (@MainActor () async -> Void)?
+
+    /// Set by the app (only it may read Apple Music). Returns what's playing,
+    /// or nil if nothing is or you haven't allowed it.
+    static var nowPlayingProvider: (@MainActor () -> NowPlaying?)?
+
+    /// Refreshes the song from Apple Music, logging each new song once.
+    static func withNowPlaying(_ pet: PetState) async -> PetState {
+        guard let provider = nowPlayingProvider else { return pet }
+        let np = await MainActor.run { provider() }
+        var s = pet
+        if let np, np.isPlaying, np.title != pet.nowPlaying?.title {
+            EventLog.append(PetEvent(kind: .song, at: Date(), note: "\(np.title) — \(np.artist)"))
+        }
+        s.nowPlaying = np
+        return s
+    }
+
     /// Applies a change, logs it, lets the dog think, then saves and updates
     /// the Dynamic Island.
     @discardableResult
@@ -131,7 +151,7 @@ enum PetEngine {
                       _ change: (PetState, Date) -> PetState) async -> PetState {
         let now = Date()
         if let event { EventLog.append(PetEvent(kind: event, at: now, note: note)) }
-        var pet = change(current(), now)
+        var pet = await withNowPlaying(change(current(), now))
         pet = PetBrain.mull(pet, at: now, allowSpontaneous: spontaneous)
         save(pet)
         await push(pet)
@@ -166,7 +186,7 @@ enum PetEngine {
     /// Ends any old activity and starts a fresh 8-hour one.
     @discardableResult
     static func summon() async throws -> Activity<PetAttributes> {
-        var pet = current().settled(at: .now)
+        var pet = await withNowPlaying(current().settled(at: .now))
         pet = PetBrain.mull(pet, at: .now, allowSpontaneous: false)
         save(pet)
         for activity in activities {

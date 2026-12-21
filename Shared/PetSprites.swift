@@ -82,9 +82,14 @@ enum PetSprites {
 
     /// 16 x 20 canvas: 4 rows of headroom + the 16 x 16 dog, with an optional
     /// hat painted over the top. Always the same size, so nothing jumps.
-    static func dog(_ mood: PetMood, hat: Hat?) -> [String] {
+    static func dog(_ mood: PetMood, hat: Hat?, season: Season? = nil) -> [String] {
         let blank = String(repeating: ".", count: 16)
         var rows = Array(repeating: blank, count: hatRows) + dog(mood)
+        if let season {
+            for (i, row) in coat(season).enumerated() where i < rows.count {
+                rows[i] = overlay(row, onto: rows[i])
+            }
+        }
         if let hat {
             for (i, row) in hatSprite(hat).enumerated() where i < rows.count {
                 rows[i] = overlay(row, onto: rows[i])
@@ -101,8 +106,105 @@ enum PetSprites {
         switch hat {
         case .santa: return santaHat
         case .party: return partyHat
+        case .headphones: return headphones
         }
     }
+
+    // MARK: Seasonal coats (full 16 x 20 overlays; "." keeps the dog)
+
+    static func coat(_ season: Season) -> [String] {
+        switch season {
+        case .winter: return winterCoat
+        case .spring: return springCoat
+        case .summer: return []
+        case .monsoon: return monsoonCoat
+        case .autumn: return autumnCoat
+        }
+    }
+
+    /// Fur colours shift with the seasons: paler and fluffier in winter,
+    /// sun-kissed in summer, richer in autumn.
+    static func palette(for season: Season) -> [Character: Color] {
+        var p = palette
+        switch season {
+        case .winter:
+            p["O"] = Color(hex: 0xF2C384); p["H"] = Color(hex: 0xFFE9C4); p["S"] = Color(hex: 0xC98B4E)
+        case .summer:
+            p["O"] = Color(hex: 0xE89A3C); p["H"] = Color(hex: 0xFFD28A); p["S"] = Color(hex: 0xAE6528)
+        case .autumn:
+            p["O"] = Color(hex: 0xE0A252); p["D"] = Color(hex: 0x96532E)
+        case .spring, .monsoon:
+            break
+        }
+        return p
+    }
+
+    // Cosy scarf + fluffy cheek tufts.
+    static let winterCoat: [String] = [
+        "................", "................", "................", "................",
+        "................", "................", "................", "................",
+        "................", "................", "................", "................",
+        "H..............H",
+        "H..............H",
+        "................",
+        "...XXWXXWXXWX...",
+        "..........XX....",
+        "..........WX....",
+        "................",
+        "................",
+    ]
+
+    // A little flower tucked by the left ear.
+    static let springCoat: [String] = [
+        "................", "................", "................",
+        "..N.............",
+        ".NYN............",
+        "..N.............",
+    ]
+
+    // Yellow raincoat over the shoulders and sides.
+    static let monsoonCoat: [String] = [
+        "................", "................", "................", "................",
+        "................", "................", "................", "................",
+        "................", "................", "................", "................",
+        "................", "................", "................",
+        "...YYYYYYYYYY...",
+        "..YYY......YYY..",
+        ".YYY........YYY.",
+        ".YYY........YYY.",
+        "................",
+    ]
+
+    // A falling leaf landed on its head.
+    static let autumnCoat: [String] = [
+        "................", "................",
+        "..........Z.....",
+        ".........ZZL....",
+        "........ZZ......",
+    ]
+
+    // Covers rows 0...9: band over the head, cups over the floppy ears.
+    static let headphones: [String] = [
+        "................",
+        "................",
+        ".....GGGGGG.....",
+        "...GG......GG...",
+        "..G..........G..",
+        "..G..........G..",
+        ".CC..........CC.",
+        "CCC..........CCC",
+        "CCC..........CCC",
+        ".CC..........CC.",
+    ]
+
+    static let note: [String] = [
+        ".CCC",
+        ".C.C",
+        ".C..",
+        ".C..",
+        "CC..",
+        "CC..",
+    ]
 
     // Hats cover rows 0...4 (row 4 is the top of the head).
     static let santaHat: [String] = [
@@ -134,6 +236,7 @@ enum PetSprites {
         case .star: return star
         case .diya: return diya
         case .fireworks: return fireworks
+        case .note: return note
         }
     }
 
@@ -297,7 +400,8 @@ struct PetSpriteView: View {
         GeometryReader { geo in
             let w = geo.size.width, h = geo.size.height
             ZStack(alignment: .topLeading) {
-                PixelArtView(rows: PetSprites.dog(pose.face, hat: pose.hat))
+                PixelArtView(rows: PetSprites.dog(pose.face, hat: pose.hat, season: pose.season),
+                             palette: PetSprites.palette(for: pose.season))
                     .scaleEffect(x: pose.flipped ? -1 : 1, y: 1)
                     .rotationEffect(.degrees(pose.rotation))
                     .frame(width: w, height: h)

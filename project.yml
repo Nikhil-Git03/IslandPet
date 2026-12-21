@@ -30,12 +30,14 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSSupportsLiveActivities: true
+        NSAppleMusicUsageDescription: Your pet can show the song you're playing in Apple Music and dance to it. This stays on your phone.
         UILaunchScreen: {}
         UIUserInterfaceStyle: Dark
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         UIBackgroundModes:
           - fetch
+          - audio   # Lost & found bark + opt-in Live song sync
         BGTaskSchedulerPermittedIdentifiers:
           - com.islandpet.refresh
     settings:

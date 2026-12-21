@@ -8,6 +8,16 @@ let refreshTaskID = "com.islandpet.refresh"
 struct IslandPetApp: App {
     @Environment(\.scenePhase) private var scenePhase
 
+    init() {
+        // Only the app (not the widget) reads Apple Music. Intents run in the
+        // app's process, so they get the song too.
+        PetEngine.nowPlayingProvider = { NowPlayingReader.read() }
+        PetEngine.barkHandler = { await Barker.bark() }
+        // If the Music Started automation launched us in the background, start
+        // following Apple Music right away (when Live song sync is on).
+        Task { @MainActor in MusicSync.start() }
+    }
+
     var body: some Scene {
         WindowGroup {
             ContentView()
@@ -48,6 +58,15 @@ struct IslandPetShortcuts: AppShortcutsProvider {
                               "\(.applicationName) \(\.$trick)"],
                     shortTitle: "Do a Trick",
                     systemImageName: "star.fill")
+        AppShortcut(intent: FindPhoneIntent(),
+                    phrases: ["Where's \(.applicationName)", "Where is \(.applicationName)",
+                              "Find \(.applicationName)", "\(.applicationName) bark"],
+                    shortTitle: "Find My Phone",
+                    systemImageName: "speaker.wave.3.fill")
+        AppShortcut(intent: MusicSleepTimerIntent(),
+                    phrases: ["\(.applicationName) bedtime music", "Start \(.applicationName) sleep timer"],
+                    shortTitle: "Bedtime Music",
+                    systemImageName: "moon.zzz.fill")
         AppShortcut(intent: PlayPetIntent(),
                     phrases: ["Play with \(.applicationName)"],
                     shortTitle: "Play",

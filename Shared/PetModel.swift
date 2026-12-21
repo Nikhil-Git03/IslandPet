@@ -107,6 +107,49 @@ enum DayMood: String, Codable, Hashable, CaseIterable, AppEnum {
     }
 }
 
+/// What Apple Music is playing, read on-device with your permission.
+struct NowPlaying: Codable, Hashable {
+    var title: String
+    var artist: String
+    var genre: String
+    var startedAt: Date          // when this song started (now − position)
+    var duration: TimeInterval
+    var isPlaying: Bool
+
+    var endsAt: Date { startedAt.addingTimeInterval(max(duration, 1)) }
+
+    func isPlaying(at date: Date) -> Bool {
+        isPlaying && (duration <= 0 || date < endsAt)
+    }
+
+    var vibe: MusicVibe { MusicVibe(genre: genre) }
+}
+
+/// How the dog moves to a genre.
+enum MusicVibe {
+    case headbang, chill, dance, rap, vibe
+
+    init(genre: String) {
+        let g = genre.lowercased()
+        func has(_ words: [String]) -> Bool { words.contains { g.contains($0) } }
+        if has(["rock", "metal", "punk", "grunge", "alternative", "hardcore"]) { self = .headbang }
+        else if has(["classical", "jazz", "ambient", "lo-fi", "lofi", "acoustic", "piano", "chill", "sleep", "soundtrack", "devotional", "ghazal"]) { self = .chill }
+        else if has(["hip-hop", "hip hop", "rap", "trap", "desi hip"]) { self = .rap }
+        else if has(["pop", "dance", "edm", "electronic", "house", "bollywood", "indian", "k-pop", "latin", "disco", "punjabi"]) { self = .dance }
+        else { self = .vibe }
+    }
+
+    var label: String {
+        switch self {
+        case .headbang: return "Headbanging"
+        case .chill: return "Chill tunes"
+        case .dance: return "Dancing"
+        case .rap: return "Nodding along"
+        case .vibe: return "Vibing"
+        }
+    }
+}
+
 /// Personality, rolled once at birth. Shapes what the dog wants and says.
 struct PetTraits: Codable, Hashable {
     var energy: Double   // wants to play more
@@ -155,6 +198,15 @@ struct PetState: Codable, Hashable {
     var lastMoodDay: String?
     var birthday: String?     // "MM-dd", the owner's birthday
 
+    // Music Buddy
+    var musicSince: Date?          // music app is open
+    var musicGraceUntil: Date?     // keeps headphones on a while after you leave the app
+    var sleepTimerUntil: Date?     // bedtime music countdown
+    var nowPlaying: NowPlaying?    // Apple Music, if you allowed it
+
+    // Lost & found
+    var barkUntil: Date?
+
     // Tuning
     static let hungerPerHour = 12.0          // ~5.5 h from full to hungry
     static let happinessLossPerHour = 6.0
@@ -170,7 +222,9 @@ struct PetState: Codable, Hashable {
                  lastCared: .distantPast, bornAt: date, timesFed: 0, timesPlayed: 0,
                  traits: .random(), want: .chill, thought: "Hi! I live up here now.",
                  awaySince: nil, charging: false, panicUntil: nil, greet: nil, greetUntil: nil,
-                 trick: nil, trickUntil: nil, lastMoodDay: nil, birthday: nil)
+                 trick: nil, trickUntil: nil, lastMoodDay: nil, birthday: nil,
+                 musicSince: nil, musicGraceUntil: nil, sleepTimerUntil: nil, nowPlaying: nil,
+                 barkUntil: nil)
     }
 
     // MARK: Time-based values
@@ -299,6 +353,39 @@ struct PetState: Codable, Hashable {
         return s
     }
 
+    func musicStarted(at date: Date) -> PetState {
+        var s = settled(at: date)
+        if s.musicSince == nil { s.musicSince = date }
+        s.musicGraceUntil = nil
+        s.happiness = min(100, s.happiness + 3)
+        return s
+    }
+
+    func musicStopped(at date: Date) -> PetState {
+        var s = settled(at: date)
+        if s.musicSince != nil { s.musicGraceUntil = date.addingTimeInterval(20 * 60) }
+        s.musicSince = nil
+        return s
+    }
+
+    func sleepTimer(minutes: Int, at date: Date) -> PetState {
+        var s = settled(at: date)
+        s.sleepTimerUntil = date.addingTimeInterval(Double(max(1, min(minutes, 240))) * 60)
+        return s
+    }
+
+    func isListening(at date: Date) -> Bool {
+        if let np = nowPlaying, np.isPlaying(at: date) { return true }
+        if nowPlaying?.isPlaying == false, nowPlaying != nil { return false }   // Apple Music says paused
+        return musicSince != nil || (musicGraceUntil.map { date < $0 } ?? false)
+    }
+
+    /// The song, if Apple Music is playing one right now.
+    func song(at date: Date) -> NowPlaying? {
+        guard let np = nowPlaying, np.isPlaying(at: date) else { return nil }
+        return np
+    }
+
     func loggedMood(_ mood: DayMood, at date: Date) -> PetState {
         var s = settled(at: date)
         s.lastMoodDay = Self.dayKey(date)
@@ -325,9 +412,12 @@ struct PetState: Codable, Hashable {
             let h = (happiness - Self.sleepyHappiness) / Self.happinessLossPerHour
             candidates.append(updatedAt.addingTimeInterval(h * 3600))
         }
-        for d in [trickUntil, greetUntil, panicUntil] { if let d { candidates.append(d) } }
+        let songEnd = (nowPlaying?.isPlaying ?? false) ? nowPlaying?.endsAt : nil
+        for d in [trickUntil, greetUntil, panicUntil, musicGraceUntil, sleepTimerUntil, songEnd, barkUntil] {
+            if let d { candidates.append(d) }
+        }
         let cal = Calendar.current
-        for hour in [Self.nightStartHour, Self.nightEndHour, Self.moodAskHour, 0] {
+        for hour in [Self.nightStartHour, Self.nightEndHour, Self.moodAskHour, 0] {   // midnight: new season/festival
             if let d = cal.nextDate(after: date, matching: DateComponents(hour: hour, minute: 0),
                                     matchingPolicy: .nextTime) {
                 candidates.append(d)
@@ -352,6 +442,7 @@ extension PetState {
         case name, hunger, happiness, updatedAt, lastCared, bornAt, timesFed, timesPlayed
         case traits, want, thought, awaySince, charging, panicUntil, greet, greetUntil
         case trick, trickUntil, lastMoodDay, birthday
+        case musicSince, musicGraceUntil, sleepTimerUntil, nowPlaying, barkUntil
     }
 
     init(from decoder: Decoder) throws {
@@ -376,21 +467,52 @@ extension PetState {
         trickUntil = try c.decodeIfPresent(Date.self, forKey: .trickUntil)
         lastMoodDay = try c.decodeIfPresent(String.self, forKey: .lastMoodDay)
         birthday = try c.decodeIfPresent(String.self, forKey: .birthday)
+        musicSince = try c.decodeIfPresent(Date.self, forKey: .musicSince)
+        musicGraceUntil = try c.decodeIfPresent(Date.self, forKey: .musicGraceUntil)
+        sleepTimerUntil = try c.decodeIfPresent(Date.self, forKey: .sleepTimerUntil)
+        nowPlaying = try c.decodeIfPresent(NowPlaying.self, forKey: .nowPlaying)
+        barkUntil = try c.decodeIfPresent(Date.self, forKey: .barkUntil)
     }
 }
 
 // MARK: - What the dog looks like right now
 
 enum Hat: String, Hashable {
-    case santa, party
+    case santa, party, headphones
 }
 
 enum Accessory: String, Hashable {
-    case heart, zzz, bone, bolt, battery, house, sun, paw, star, diya, fireworks
+    case heart, zzz, bone, bolt, battery, house, sun, paw, star, diya, fireworks, note
+}
+
+/// The dog's coat changes with India's seasons.
+enum Season: String, Hashable, CaseIterable {
+    case winter, spring, summer, monsoon, autumn
+
+    static func on(_ date: Date) -> Season {
+        switch Calendar.current.component(.month, from: date) {
+        case 12, 1, 2: return .winter
+        case 3, 4: return .spring
+        case 5, 6: return .summer
+        case 7, 8, 9: return .monsoon
+        default: return .autumn
+        }
+    }
+
+    var coatName: String {
+        switch self {
+        case .winter: return "Fluffy winter coat"
+        case .spring: return "Spring coat"
+        case .summer: return "Sun-kissed summer coat"
+        case .monsoon: return "Monsoon raincoat"
+        case .autumn: return "Autumn coat"
+        }
+    }
 }
 
 struct PetPose: Hashable {
     var face: PetMood
+    var season: Season = .winter
     var hat: Hat?
     var accessory: Accessory?
     var rotation: Double = 0
@@ -444,7 +566,13 @@ extension PetState {
     func pose(at now: Date) -> PetPose {
         let base = mood(at: now)
         let fest = festivity(at: now)
-        var p = PetPose(face: base, hat: fest.hat, accessory: Self.accessory(for: base), label: base.label)
+        var p = PetPose(face: base, season: Season.on(now), hat: fest.hat,
+                        accessory: Self.accessory(for: base), label: base.label)
+
+        if let until = barkUntil, now < until {
+            p.face = .hungry; p.bubble = "WOOF!"; p.accessory = .paw; p.label = "I'm here!"
+            return p
+        }
 
         if let trick, let until = trickUntil, now < until {
             switch trick {
@@ -465,6 +593,23 @@ extension PetState {
             p.face = .happy
             p.accessory = greet == .home ? .heart : .sun
             p.label = greet == .home ? "Welcome home!" : "Good morning!"
+            return p
+        }
+        if let until = sleepTimerUntil, now < until {
+            p.face = .sleepy; p.hat = .headphones; p.accessory = .note; p.label = "Bedtime tunes"
+            return p
+        }
+        if isListening(at: now), base != .hungry {
+            p.face = .happy; p.hat = .headphones; p.accessory = .note; p.label = "Vibing"
+            if let song = song(at: now) {
+                p.label = song.vibe.label
+                switch song.vibe {
+                case .headbang: p.flipped = Int(now.timeIntervalSince1970) % 2 == 0
+                case .chill: p.face = .sleepy
+                case .rap: p.bubble = "YO!"
+                case .dance, .vibe: break
+                }
+            }
             return p
         }
         if charging, base != .hungry {

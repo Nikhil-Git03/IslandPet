@@ -25,6 +25,49 @@ struct SettingsView: View {
                 .onChange(of: hasBirthday) { _, on in model.setBirthday(on ? birthday : nil) }
                 .onChange(of: birthday) { _, d in if hasBirthday { model.setBirthday(d) } }
 
+                Card("Apple Music") {
+                    if model.musicAccess {
+                        Label("\(model.pet.name) can see what's playing", systemImage: "checkmark.circle.fill")
+                            .font(Theme.mono(.callout, .bold))
+                            .foregroundStyle(.green)
+                    } else {
+                        Button {
+                            model.enableMusic()
+                        } label: {
+                            Label("Let \(model.pet.name) see what's playing", systemImage: "music.note")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(Theme.fur)
+                        .foregroundStyle(.black)
+                    }
+                    Text("Shows the song in the island, dances to the genre and adds your top artist to the diary. Read on this phone only; works with the Apple Music app (not Spotify).")
+                        .font(Theme.mono(.caption2))
+                        .foregroundStyle(.secondary)
+                    if model.musicAccess {
+                        Toggle("Live song sync", isOn: Binding(get: { model.liveSongSync },
+                                                               set: { model.setLiveSongSync($0) }))
+                            .tint(Theme.fur)
+                        Text("Follows every skip, even from the Lock Screen. While Apple Music plays, IslandPet stays awake in the background by mixing in silent audio (it never pauses your music). Uses a little extra battery; sleeps 2 min after the music stops.")
+                            .font(Theme.mono(.caption2))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+
+                Card("Lost & found") {
+                    Text("Can't find your phone? Say \"Hey Siri, where's IslandPet?\" and \(model.pet.name) barks out loud, even on silent.")
+                        .font(Theme.mono(.caption))
+                    Button {
+                        model.bark()
+                    } label: {
+                        Label("Test the bark", systemImage: "speaker.wave.3.fill")
+                    }
+                    .buttonStyle(.bordered)
+                    Text("Tip: in the Shortcuts app you can also put \"Find My Phone (Bark)\" on your Action button.")
+                        .font(Theme.mono(.caption2))
+                        .foregroundStyle(.secondary)
+                }
+
                 Card("Messages from \(model.pet.name)") {
                     Toggle("Let \(model.pet.name) send notifications", isOn: Binding(
                         get: { model.notificationsOn },

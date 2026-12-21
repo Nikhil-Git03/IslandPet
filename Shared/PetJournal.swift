@@ -15,9 +15,19 @@ struct DayFacts {
     var tricks: [PetTrick] = []
     var chargedNaps = 0
     var batteryScares = 0
+    var musicMinutes = 0
+    var sleepTimers = 0
+    var songs: [String] = []          // "Title — Artist"
+
+    var topArtist: String? {
+        let artists = songs.compactMap { $0.components(separatedBy: " — ").last }.filter { !$0.isEmpty }
+        let counts = Dictionary(artists.map { ($0, 1) }, uniquingKeysWith: +)
+        return counts.max { $0.value < $1.value }?.key
+    }
 
     var isEmpty: Bool {
-        fed == 0 && played == 0 && wokeAt == nil && leftAt == nil && mood == nil && tricks.isEmpty && chargedNaps == 0
+        fed == 0 && played == 0 && wokeAt == nil && leftAt == nil && mood == nil && tricks.isEmpty
+            && chargedNaps == 0 && musicMinutes == 0 && sleepTimers == 0 && songs.isEmpty
     }
 }
 
@@ -71,6 +81,7 @@ enum PetJournal {
     static func facts(for day: Date, events all: [PetEvent]) -> DayFacts {
         var f = DayFacts(day: day)
         var awayStart: Date?
+        var musicStart: Date?
         for e in events(on: day, from: all) {
             switch e.kind {
             case .fed: f.fed += 1
@@ -88,6 +99,12 @@ enum PetJournal {
             case .chargerOn: f.chargedNaps += 1
             case .batteryLow: f.batteryScares += 1
             case .chargerOff: break
+            case .musicOn: if musicStart == nil { musicStart = e.at }
+            case .musicOff:
+                if let start = musicStart { f.musicMinutes += Int(e.at.timeIntervalSince(start) / 60) }
+                musicStart = nil
+            case .sleepTimer: f.sleepTimers += 1
+            case .song: if let n = e.note { f.songs.append(n) }
             }
         }
         f.sleep = sleep(endingOn: day, events: all)
@@ -114,6 +131,10 @@ enum PetJournal {
         if !f.tricks.isEmpty { lines.append("The dog did these tricks: \(f.tricks.map(\.title).joined(separator: ", ")).") }
         if f.chargedNaps > 0 { lines.append("The dog napped while the phone charged.") }
         if f.batteryScares > 0 { lines.append("The battery got scarily low.") }
+        if f.musicMinutes > 0 { lines.append("They listened to music together for \(duration(minutes: f.musicMinutes)).") }
+        if f.sleepTimers > 0 { lines.append("The human fell asleep to music.") }
+        if !f.songs.isEmpty { lines.append("They heard \(f.songs.count) song(s) on Apple Music.") }
+        if let a = f.topArtist { lines.append("The most played artist today was \(a).") }
         if let m = f.mood { lines.append("The human said their day was \(m.rawValue).") }
         return lines
     }
@@ -137,6 +158,12 @@ enum PetJournal {
         if let t = f.tricks.last { s.append("I showed off my \(t.title.lowercased()).") }
         if f.batteryScares > 0 { s.append("The battery got scary low. Please charge me sooner!") }
         if f.chargedNaps > 0 { s.append("We napped together while the phone charged.") }
+        if f.musicMinutes > 0 { s.append("We vibed to music for \(duration(minutes: f.musicMinutes)). 🎧") }
+        if f.sleepTimers > 0 { s.append("You fell asleep to music. I wore my headphones too.") }
+        if !f.songs.isEmpty {
+            let top = f.topArtist.map { " Top artist: \($0)." } ?? ""
+            s.append("We heard \(f.songs.count) song\(f.songs.count == 1 ? "" : "s") together.\(top)")
+        }
         if let m = f.mood {
             switch m {
             case .great: s.append("You said today was great. Best news ever.")

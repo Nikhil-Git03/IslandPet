@@ -82,6 +82,21 @@ enum PetBrain {
         }
         if want == .chill, pet.festivity(at: now).name == "Diwali" { return "Happy Diwali! The diya is so warm. 🪔" }
         if want == .chill, pet.festivity(at: now).hat == .santa, Bool.random() { return "Is Santa bringing bones this year?" }
+        if let until = pet.sleepTimerUntil, now < until {
+            return ["Soft music… eyes closing…", "Sleepy tunes are the best tunes.", "Goodnight, human. 🌙"].randomElement()!
+        }
+        if let song = pet.song(at: now), want != .snack {
+            switch song.vibe {
+            case .headbang: return "\(song.title) makes my ears flap!"
+            case .chill: return "\(song.title)… so cozy."
+            case .dance: return "I can't stop dancing to \(song.title)!"
+            case .rap: return "Yo. \(song.artist) is spitting facts."
+            case .vibe: return "♪ \(song.title) is a bop."
+            }
+        }
+        if pet.isListening(at: now), want != .snack {
+            return ["This song slaps. 🎧", "My tail is keeping the beat.", "Turn it up! Woof!", "Is this the one about bones?"].randomElement()!
+        }
         if want == .celebrate, pet.greet == .morning { return "Good morning! We're up! ☀️" }
         if want == .celebrate, pet.greet == .home { return "You're back! You're BACK!" }
         return lines[want]?.randomElement() ?? "Woof."
@@ -92,7 +107,8 @@ enum PetBrain {
     static func mull(_ pet: PetState, at now: Date, allowSpontaneous: Bool) -> PetState {
         var s = pet
         let want = decide(pet, at: now)
-        if want != s.want || s.thought.isEmpty || Double.random(in: 0...1) < 0.35 {
+        let songChanged = s.song(at: now) != nil && !(s.thought.contains(s.nowPlaying?.title ?? "\u{0}"))
+        if want != s.want || s.thought.isEmpty || songChanged || Double.random(in: 0...1) < 0.35 {
             s.want = want
             s.thought = line(for: want, pet: s, at: now)
         }

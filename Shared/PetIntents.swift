@@ -155,6 +155,74 @@ struct ChargerDisconnectedIntent: LiveActivityIntent {
     }
 }
 
+// MARK: - Lost & found ("Hey Siri, where's IslandPet?")
+
+struct FindPhoneIntent: LiveActivityIntent {
+    static var title: LocalizedStringResource = "Find My Phone (Bark)"
+    static var description = IntentDescription("Your pet barks out loud from the phone, even in silent mode, so you can find it.")
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let pet = await PetEngine.apply(spontaneous: false) { pet, now in
+            var s = pet.settled(at: now)
+            s.barkUntil = now.addingTimeInterval(20)
+            s.thought = "WOOF! WOOF! I'm over here!"
+            return s
+        }
+        if let bark = PetEngine.barkHandler {
+            await bark()
+        }
+        return .result(dialog: "\(pet.name): Woof! I'm right here!")
+    }
+}
+
+// MARK: - Music Buddy
+
+struct MusicStartedIntent: LiveActivityIntent {
+    static var title: LocalizedStringResource = "Pet Sense: Music Started"
+    static var description = IntentDescription("Use in an 'App is Opened' automation for your music app. Your pet puts on headphones and times your session.")
+    init() {}
+    func perform() async throws -> some IntentResult {
+        await PetEngine.sense(.musicOn) { pet, now in pet.musicStarted(at: now) }
+        return .result()
+    }
+}
+
+struct MusicStoppedIntent: LiveActivityIntent {
+    static var title: LocalizedStringResource = "Pet Sense: Music Stopped"
+    static var description = IntentDescription("Use in an 'App is Closed' automation for your music app. Your pet keeps the headphones on a little longer, then logs your music time.")
+    init() {}
+    func perform() async throws -> some IntentResult {
+        await PetEngine.sense(.musicOff) { pet, now in pet.musicStopped(at: now) }
+        return .result()
+    }
+}
+
+struct MusicSleepTimerIntent: LiveActivityIntent {
+    static var title: LocalizedStringResource = "Start Bedtime Music Timer"
+    static var description = IntentDescription("Your pet yawns and counts down in the Dynamic Island. Follow it with 'Wait' and 'Pause' actions in the same shortcut to stop your music.")
+
+    @Parameter(title: "Minutes", default: 30, inclusiveRange: (1, 240))
+    var minutes: Int
+
+    init() {}
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Start a \(\.$minutes) minute bedtime music timer")
+    }
+
+    func perform() async throws -> some IntentResult {
+        let m = minutes
+        await PetEngine.apply(event: .sleepTimer, note: "\(m)", spontaneous: false) { pet, now in
+            var s = pet.sleepTimer(minutes: m, at: now)
+            s.thought = "Soft music… *yawn*… \(m) more minutes."
+            return s
+        }
+        return .result()
+    }
+}
+
 struct BatteryLowIntent: LiveActivityIntent {
     static var title: LocalizedStringResource = "Pet Sense: Battery Low"
     static var description = IntentDescription("Use in a 'Battery level falls below 20%' automation. Your pet panics until you charge.")

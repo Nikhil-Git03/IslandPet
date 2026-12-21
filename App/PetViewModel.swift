@@ -9,6 +9,7 @@ final class PetViewModel: ObservableObject {
     @Published var diaries: [String: String] = PetStore.read([String: String].self, "diary.json") ?? [:]
     @Published var error: String?
     @Published var notificationsOn = PetNotifier.enabled
+    @Published var musicAccess = NowPlayingReader.authorized
 
     let aiAvailable = PetVoice.isAvailable
 
@@ -93,6 +94,9 @@ final class PetViewModel: ObservableObject {
         case .chargerOn: run(event: kind) { $0.charger(connected: true, at: $1) }
         case .chargerOff: run(event: kind) { $0.charger(connected: false, at: $1) }
         case .batteryLow: run(event: kind) { $0.batteryLow(at: $1) }
+        case .musicOn: run(event: kind) { $0.musicStarted(at: $1) }
+        case .musicOff: run(event: kind) { $0.musicStopped(at: $1) }
+        case .sleepTimer: run(event: kind, note: "30") { $0.sleepTimer(minutes: 30, at: $1) }
         default: break
         }
     }
@@ -102,6 +106,7 @@ final class PetViewModel: ObservableObject {
     /// Called whenever the app comes to the front.
     func onForeground(autoSummon: Bool) {
         reload()
+        followMusic()
         if autoSummon, !isLive, PetEngine.activitiesEnabled {
             summon()
         } else if isLive {
@@ -141,6 +146,51 @@ final class PetViewModel: ObservableObject {
             PetStore.write(diaries, "diary.json")
         }
         return text
+    }
+
+    // MARK: Lost & found
+
+    func bark() {
+        Task {
+            pet = await PetEngine.apply(spontaneous: false) { pet, now in
+                var s = pet.settled(at: now)
+                s.barkUntil = now.addingTimeInterval(20)
+                s.thought = "WOOF! WOOF! I'm over here!"
+                return s
+            }
+            await Barker.bark()
+        }
+    }
+
+    // MARK: Apple Music
+
+    func enableMusic() {
+        Task {
+            musicAccess = await NowPlayingReader.requestAccess()
+            if musicAccess { followMusic() }
+            if !musicAccess && !NowPlayingReader.notDetermined {
+                error = "Apple Music access is off. Turn on Settings › IslandPet › Media & Apple Music."
+            }
+        }
+    }
+
+    @Published var liveSongSync = MusicSync.enabled
+
+    /// Update the island the moment the song changes (while the app is open,
+    /// or in the background too when Live song sync is on).
+    func followMusic() {
+        musicAccess = NowPlayingReader.authorized
+        MusicSync.onUpdate = { [weak self] pet in
+            self?.pet = pet
+            self?.events = EventLog.all()
+        }
+        MusicSync.start()
+    }
+
+    func setLiveSongSync(_ on: Bool) {
+        MusicSync.setEnabled(on)
+        liveSongSync = on
+        followMusic()
     }
 
     // MARK: Settings
