@@ -1,0 +1,90 @@
+import SwiftUI
+
+struct SettingsView: View {
+    @ObservedObject var model: PetViewModel
+    @State private var hasBirthday = false
+    @State private var birthday = Date()
+    @State private var confirmErase = false
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                Text("Settings")
+                    .font(Theme.mono(.largeTitle, .heavy))
+
+                Card("Your birthday") {
+                    Toggle("Party hat on my birthday", isOn: $hasBirthday)
+                        .tint(Theme.fur)
+                    if hasBirthday {
+                        DatePicker("Birthday", selection: $birthday, displayedComponents: .date)
+                    }
+                    Text("Only the day and month are kept. \(model.pet.name) also wears a party hat on its adoption day, a Santa hat in December, fireworks at New Year and a diya at Diwali.")
+                        .font(Theme.mono(.caption2))
+                        .foregroundStyle(.secondary)
+                }
+                .onChange(of: hasBirthday) { _, on in model.setBirthday(on ? birthday : nil) }
+                .onChange(of: birthday) { _, d in if hasBirthday { model.setBirthday(d) } }
+
+                Card("Messages from \(model.pet.name)") {
+                    Toggle("Let \(model.pet.name) send notifications", isOn: Binding(
+                        get: { model.notificationsOn },
+                        set: { model.setNotifications($0) }))
+                        .tint(Theme.fur)
+                    Text("At most a \"I'm hungry\" and an \"I miss you\" note, scheduled on the phone itself. Off by default.")
+                        .font(Theme.mono(.caption2))
+                        .foregroundStyle(.secondary)
+                }
+
+                Card("Privacy & security") {
+                    privacyRow("wifi.slash", "No internet", "IslandPet contains no networking code at all. The build fails automatically if any is ever added.")
+                    privacyRow("cpu", "On-device mind", model.aiAvailable
+                               ? "Thoughts and diary are written by Apple Intelligence's on-device model. Nothing is sent to any server."
+                               : "Thoughts come from a built-in rule brain. If Apple Intelligence is available, it's used on-device only.")
+                    privacyRow("hand.raised.fill", "Can't act on its own", "The mind can only pick a mood, a thought, or a trick it knows. It can't open apps, read data or contact anyone.")
+                    privacyRow("lock.fill", "Encrypted on this phone", "Your pet, diary and moods are stored with iOS Data Protection in the app's private sandbox.")
+                    privacyRow("eye.slash.fill", "You choose the senses", "It only learns about events your own Shortcuts automations report.")
+                }
+
+                Card("Data") {
+                    Text("\(model.events.count) events stored on this phone.")
+                        .font(Theme.mono(.caption))
+                        .foregroundStyle(.secondary)
+                    Button("Erase everything and adopt a new puppy", role: .destructive) {
+                        confirmErase = true
+                    }
+                    .font(Theme.mono(.callout, .bold))
+                }
+            }
+            .padding(20)
+        }
+        .background(Color.black.ignoresSafeArea())
+        .foregroundStyle(.white)
+        .onAppear(perform: loadBirthday)
+        .confirmationDialog("Erase \(model.pet.name), the diary, moods and all events? This can't be undone.",
+                            isPresented: $confirmErase, titleVisibility: .visible) {
+            Button("Erase everything", role: .destructive) { model.eraseEverything() }
+            Button("Cancel", role: .cancel) {}
+        }
+    }
+
+    private func loadBirthday() {
+        guard let md = model.pet.birthday else { hasBirthday = false; return }
+        let parts = md.split(separator: "-").compactMap { Int($0) }
+        let year = Calendar.current.component(.year, from: .now)
+        if parts.count == 2,
+           let d = Calendar.current.date(from: DateComponents(year: year, month: parts[0], day: parts[1])) {
+            birthday = d
+            hasBirthday = true
+        }
+    }
+
+    private func privacyRow(_ icon: String, _ title: String, _ text: String) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: icon).foregroundStyle(Theme.fur).frame(width: 22)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(Theme.mono(.callout, .bold))
+                Text(text).font(Theme.mono(.caption)).foregroundStyle(.secondary)
+            }
+        }
+    }
+}

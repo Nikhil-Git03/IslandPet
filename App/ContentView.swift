@@ -1,104 +1,26 @@
 import ActivityKit
 import SwiftUI
 
-@MainActor
-final class PetViewModel: ObservableObject {
-    @Published var pet: PetState = PetEngine.current()
-    @Published var summonedAt: Date?
-    @Published var error: String?
-
-    func reload() {
-        pet = PetEngine.current()
-        summonedAt = PetEngine.liveActivity?.attributes.summonedAt
-    }
-
-    var isLive: Bool { summonedAt != nil }
-
-    func summon() {
-        guard PetEngine.activitiesEnabled else {
-            error = "Live Activities are turned off for IslandPet. Turn them on in Settings › IslandPet."
-            return
-        }
-        Task {
-            do {
-                try await PetEngine.summon()
-                reload()
-            } catch {
-                self.error = "Couldn't summon: \(error.localizedDescription)"
-            }
-        }
-    }
-
-    func dismiss() {
-        Task { await PetEngine.dismiss(); reload() }
-    }
-
-    func feed() { Task { pet = await PetEngine.apply { $0.fed(at: $1) } } }
-    func play() { Task { pet = await PetEngine.apply { $0.played(at: $1) } } }
-
-    func rename(_ name: String) {
-        let trimmed = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(14))
-        guard !trimmed.isEmpty, trimmed != pet.name else { return }
-        Task {
-            pet = await PetEngine.apply { pet, now in
-                var p = pet.settled(at: now)
-                p.name = trimmed
-                return p
-            }
-        }
-    }
-
-    /// Called whenever the app comes to the front.
-    func onForeground(autoSummon: Bool) {
-        reload()
-        if autoSummon, !isLive, PetEngine.activitiesEnabled {
-            summon()
-        } else if isLive {
-            Task { await PetEngine.refresh(); reload() }
-        }
-    }
-}
-
 struct ContentView: View {
     @StateObject private var model = PetViewModel()
     @AppStorage("autoSummon") private var autoSummon = true
     @Environment(\.scenePhase) private var scenePhase
-    @State private var nameDraft = ""
-    @FocusState private var nameFocused: Bool
-
-    private let fur = Color(hex: 0xF5A142)
-    private let pink = Color(hex: 0xFF5C8A)
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { timeline in
-            let now = timeline.date
-            let mood = model.pet.mood(at: now)
-            ScrollView {
-                VStack(spacing: 22) {
-                    petStage(mood: mood, now: now)
-                    nameField
-                    stats(now: now)
-                    summonCard(now: now)
-                    careButtons
-                    Toggle("Auto-summon when I open the app", isOn: $autoSummon)
-                        .font(.system(.footnote, design: .monospaced))
-                        .tint(fur)
-                        .padding(.horizontal, 4)
-                }
-                .padding(20)
-            }
+        TabView {
+            PetTab(model: model, autoSummon: $autoSummon)
+                .tabItem { Label("Pet", systemImage: "pawprint.fill") }
+            SensesView(model: model)
+                .tabItem { Label("Senses", systemImage: "dot.radiowaves.left.and.right") }
+            JournalView(model: model)
+                .tabItem { Label("Journal", systemImage: "book.closed.fill") }
+            SettingsView(model: model)
+                .tabItem { Label("Settings", systemImage: "gearshape.fill") }
         }
-        .background(Color.black.ignoresSafeArea())
-        .foregroundStyle(.white)
-        .onAppear {
-            model.onForeground(autoSummon: autoSummon)
-            nameDraft = model.pet.name
-        }
+        .tint(Theme.fur)
+        .onAppear { model.onForeground(autoSummon: autoSummon) }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active {
-                model.onForeground(autoSummon: autoSummon)
-                if !nameFocused { nameDraft = model.pet.name }
-            }
+            if phase == .active { model.onForeground(autoSummon: autoSummon) }
         }
         .alert("IslandPet", isPresented: Binding(get: { model.error != nil },
                                                 set: { if !$0 { model.error = nil } })) {
@@ -107,27 +29,86 @@ struct ContentView: View {
             Text(model.error ?? "")
         }
     }
+}
 
-    private func petStage(mood: PetMood, now: Date) -> some View {
+struct PetTab: View {
+    @ObservedObject var model: PetViewModel
+    @Binding var autoSummon: Bool
+    @State private var nameDraft = ""
+    @FocusState private var nameFocused: Bool
+    @State private var postcard: UIImage?
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { timeline in
+            let now = timeline.date
+            let pose = model.pet.pose(at: now)
+            ScrollView {
+                VStack(spacing: 18) {
+                    stage(pose: pose, now: now)
+                    nameField
+                    stats(now: now)
+                    summonCard(now: now)
+                    careButtons
+                    tricks(now: now)
+                    Button {
+                        postcard = Postcard.render(pet: model.pet,
+                                                   line: model.pet.thought,
+                                                   streak: PetJournal.morningStreak(events: model.events, now: now))
+                    } label: {
+                        Label("Make a postcard", systemImage: "photo.on.rectangle.angled")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                    .font(Theme.mono(.body, .bold))
+                    Toggle("Auto-summon when I open the app", isOn: $autoSummon)
+                        .font(Theme.mono(.footnote))
+                        .tint(Theme.fur)
+                        .padding(.horizontal, 4)
+                }
+                .padding(20)
+            }
+        }
+        .background(Color.black.ignoresSafeArea())
+        .foregroundStyle(.white)
+        .onAppear { nameDraft = model.pet.name }
+        .onChange(of: model.pet.name) { _, name in if !nameFocused { nameDraft = name } }
+        .sheet(isPresented: Binding(get: { postcard != nil }, set: { if !$0 { postcard = nil } })) {
+            if let postcard { PostcardSheet(image: postcard) }
+        }
+    }
+
+    private func stage(pose: PetPose, now: Date) -> some View {
         // Gentle 2-frame bob in the app (the island itself is static).
         let up = Int(now.timeIntervalSince1970) % 2 == 0
         return VStack(spacing: 10) {
-            PetSpriteView(mood: mood)
-                .frame(width: 150, height: 150)
+            PetSpriteView(pose: pose)
+                .frame(width: 150, height: 188)
                 .offset(y: up ? -3 : 3)
                 .animation(.easeInOut(duration: 0.5), value: up)
-                .frame(height: 180)
-            Text(mood.label.uppercased())
-                .font(.system(.caption, design: .monospaced).weight(.bold))
-                .foregroundStyle(fur)
+                .frame(height: 200)
+            Text(pose.label.uppercased())
+                .font(Theme.mono(.caption, .bold))
+                .foregroundStyle(Theme.fur)
                 .tracking(3)
+            if !model.pet.thought.isEmpty {
+                Text("💭 \(model.pet.thought)")
+                    .font(Theme.mono(.callout))
+                    .italic()
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .background(RoundedRectangle(cornerRadius: 14).fill(Theme.card))
+            }
+            Text("\(model.pet.want.label) · \(model.aiAvailable ? "🧠 Apple Intelligence (on-device)" : "🧠 built-in brain")")
+                .font(Theme.mono(.caption2))
+                .foregroundStyle(.secondary)
         }
-        .padding(.top, 20)
+        .padding(.top, 12)
     }
 
     private var nameField: some View {
         TextField("Name your pet", text: $nameDraft)
-            .font(.system(.title2, design: .monospaced).weight(.bold))
+            .font(Theme.mono(.title2, .bold))
             .multilineTextAlignment(.center)
             .submitLabel(.done)
             .focused($nameFocused)
@@ -136,13 +117,13 @@ struct ContentView: View {
                 if !focused { model.rename(nameDraft) }
             }
             .padding(.vertical, 8)
-            .background(RoundedRectangle(cornerRadius: 12).fill(Color.white.opacity(0.06)))
+            .background(RoundedRectangle(cornerRadius: 12).fill(Theme.card))
     }
 
     private func stats(now: Date) -> some View {
         VStack(spacing: 12) {
-            StatBar(label: "HUNGER", value: model.pet.hunger(at: now), color: fur)
-            StatBar(label: "JOY", value: model.pet.happiness(at: now), color: pink)
+            StatBar(label: "HUNGER", value: model.pet.hunger(at: now), color: Theme.fur)
+            StatBar(label: "JOY", value: model.pet.happiness(at: now), color: Theme.pink)
             HStack {
                 StatChip(title: "AGE", value: model.pet.ageText(at: now))
                 StatChip(title: "FED", value: "\(model.pet.timesFed)")
@@ -155,12 +136,12 @@ struct ContentView: View {
         VStack(spacing: 10) {
             Button(action: model.summon) {
                 Label(model.isLive ? "Re-summon" : "Summon to Island", systemImage: "sparkles")
-                    .font(.system(.title3, design: .monospaced).weight(.bold))
+                    .font(Theme.mono(.title3, .bold))
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 14)
             }
             .buttonStyle(.borderedProminent)
-            .tint(fur)
+            .tint(Theme.fur)
             .foregroundStyle(.black)
 
             if let start = model.summonedAt {
@@ -168,19 +149,18 @@ struct ContentView: View {
                 HStack(spacing: 4) {
                     Text("In the island · leaves in")
                     if end > now {
-                        Text(timerInterval: now...end, countsDown: true)
-                            .monospacedDigit()
+                        Text(timerInterval: now...end, countsDown: true).monospacedDigit()
                     } else {
                         Text("a moment")
                     }
                 }
-                .font(.system(.caption, design: .monospaced))
+                .font(Theme.mono(.caption))
                 .foregroundStyle(.secondary)
                 Button("Send back to app", role: .destructive, action: model.dismiss)
-                    .font(.system(.caption, design: .monospaced))
+                    .font(Theme.mono(.caption))
             } else {
                 Text("Not in the island right now")
-                    .font(.system(.caption, design: .monospaced))
+                    .font(Theme.mono(.caption))
                     .foregroundStyle(.secondary)
             }
         }
@@ -191,54 +171,36 @@ struct ContentView: View {
             Button(action: model.feed) {
                 Label("Feed", systemImage: "fork.knife").frame(maxWidth: .infinity)
             }
-            .tint(fur)
+            .tint(Theme.fur)
             Button(action: model.play) {
                 Label("Play", systemImage: "tennisball.fill").frame(maxWidth: .infinity)
             }
-            .tint(pink)
+            .tint(Theme.pink)
         }
         .buttonStyle(.bordered)
-        .font(.system(.body, design: .monospaced).weight(.bold))
+        .font(Theme.mono(.body, .bold))
     }
-}
 
-private struct StatBar: View {
-    let label: String
-    let value: Double
-    let color: Color
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Text(label)
-                Spacer()
-                Text("\(Int(value.rounded()))")
-            }
-            .font(.system(.caption, design: .monospaced).weight(.bold))
-            .foregroundStyle(.secondary)
-            // Chunky pixel-style bar: 20 segments.
-            HStack(spacing: 2) {
-                ForEach(0..<20, id: \.self) { i in
-                    Rectangle()
-                        .fill(Double(i) < value / 5 ? color : Color.white.opacity(0.08))
+    private func tricks(now: Date) -> some View {
+        Card("Tricks · say \"Hey Siri, tell IslandPet to …\"") {
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+                ForEach(PetTrick.allCases, id: \.self) { t in
+                    let unlocked = t.isUnlocked(for: model.pet, at: now)
+                    Button {
+                        model.trick(t)
+                    } label: {
+                        VStack(spacing: 2) {
+                            Text(unlocked ? t.title : "🔒").font(Theme.mono(.caption, .bold))
+                            if !unlocked {
+                                Text("day \(t.requirement.days)").font(Theme.mono(.caption2)).foregroundStyle(.secondary)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 36)
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(!unlocked)
                 }
             }
-            .frame(height: 10)
         }
-    }
-}
-
-private struct StatChip: View {
-    let title: String
-    let value: String
-
-    var body: some View {
-        VStack(spacing: 2) {
-            Text(title).font(.system(.caption2, design: .monospaced)).foregroundStyle(.secondary)
-            Text(value).font(.system(.callout, design: .monospaced).weight(.bold))
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 8)
-        .background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.06)))
     }
 }

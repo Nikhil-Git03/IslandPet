@@ -13,6 +13,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Privacy guard (no networking code allowed)
+        run: |
+          # IslandPet promises that nothing leaves the phone. Fail the build if
+          # any networking API or web address sneaks into the app's code.
+          if grep -rnE "URLSession|URLRequest|NWConnection|NWPathMonitor|CFStream|WKWebView|SFSafariViewController|https?://" \
+               App Shared Widget --include=*.swift; then
+            echo "::error::Networking code found. IslandPet must stay fully offline."
+            exit 1
+          fi
+          echo "No networking code found."
+
       - name: Use latest stable Xcode
         uses: maxim-lobanov/setup-xcode@v1
         with:

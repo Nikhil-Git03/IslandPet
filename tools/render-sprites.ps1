@@ -72,6 +72,42 @@ New-Item -ItemType Directory -Force (Split-Path $PreviewOut) | Out-Null
 $bmp.Save($PreviewOut, [System.Drawing.Imaging.ImageFormat]::Png)
 $g.Dispose(); $bmp.Dispose()
 
+# Outfits & accessories sheet: dog with each hat, then every accessory.
+function Add-Hat($dogRows, $hatRows) {
+    $blank = '.' * 16
+    $rows = @($blank, $blank, $blank, $blank) + @($dogRows)
+    for ($i = 0; $i -lt $hatRows.Count; $i++) {
+        $chars = $rows[$i].ToCharArray()
+        $top = $hatRows[$i]
+        for ($x = 0; $x -lt $top.Length; $x++) { if ($top[$x] -ne '.') { $chars[$x] = $top[$x] } }
+        $rows[$i] = -join $chars
+    }
+    $rows
+}
+$hats = [ordered]@{ santa = Get-Block 'static let santaHat: \[String\] ='; party = Get-Block 'static let partyHat: \[String\] =' }
+$accNames = 'heart', 'zzz', 'bone', 'bolt', 'battery', 'house', 'sun', 'paw', 'star', 'diya', 'fireworks'
+$cell = 12
+$w2 = 2 * (16 * $cell + 40) + 40
+$h2 = 20 * $cell + 80 + 140
+$bmp = New-Object System.Drawing.Bitmap ([Math]::Max($w2, 11 * 90 + 40)), $h2
+$g = [System.Drawing.Graphics]::FromImage($bmp)
+$g.Clear([System.Drawing.Color]::Black)
+$i = 0
+foreach ($hat in $hats.Keys) {
+    $x0 = 40 + $i * (16 * $cell + 40)
+    Draw-Sprite $g (Add-Hat $pets['happy'] $hats[$hat]) $x0 30 $cell
+    $g.DrawString($hat, $font, [System.Drawing.Brushes]::Gray, ($x0 + 60), (20 * $cell + 40))
+    $i++
+}
+$i = 0
+foreach ($name in $accNames) {
+    Draw-Sprite $g (Get-Block "static let ${name}: \[String\] =") (40 + $i * 90) (20 * $cell + 90) 8
+    $i++
+}
+$outfitOut = Join-Path (Split-Path $PreviewOut) "outfits.png"
+$bmp.Save($outfitOut, [System.Drawing.Imaging.ImageFormat]::Png)
+$g.Dispose(); $bmp.Dispose()
+
 # App icon: 1024x1024, opaque black, happy dog centered.
 $icon = New-Object System.Drawing.Bitmap 1024, 1024
 $g = [System.Drawing.Graphics]::FromImage($icon)

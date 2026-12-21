@@ -42,6 +42,10 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.islandpet.app
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        MARKETING_VERSION: "2.0"
+        CURRENT_PROJECT_VERSION: "2"
+        # Apple Intelligence (iOS 26+) is optional; weak-link so older iOS still launches.
+        OTHER_LDFLAGS: "$(inherited) -weak_framework FoundationModels"
     dependencies:
       - target: IslandPetWidget
         embed: true

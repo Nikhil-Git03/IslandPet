@@ -42,5 +42,15 @@ struct IslandPetShortcuts: AppShortcutsProvider {
                     phrases: ["Feed \(.applicationName)"],
                     shortTitle: "Feed Pet",
                     systemImageName: "fork.knife")
+        AppShortcut(intent: DoTrickIntent(),
+                    phrases: ["Tell \(.applicationName) to \(\.$trick)",
+                              "Ask \(.applicationName) to \(\.$trick)",
+                              "\(.applicationName) \(\.$trick)"],
+                    shortTitle: "Do a Trick",
+                    systemImageName: "star.fill")
+        AppShortcut(intent: PlayPetIntent(),
+                    phrases: ["Play with \(.applicationName)"],
+                    shortTitle: "Play",
+                    systemImageName: "tennisball.fill")
     }
 }

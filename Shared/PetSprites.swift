@@ -16,6 +16,12 @@ enum PetSprites {
         "K": Color(hex: 0x3A2216), // nose / mouth / closed eyes
         "R": Color(hex: 0xFF5C8A), // heart
         "B": Color(hex: 0xA9B2FF), // zzz
+        "X": Color(hex: 0xE53935), // santa red / roof
+        "Y": Color(hex: 0xFFD54A), // yellow: stars, flame, bolt
+        "C": Color(hex: 0x4FC3F7), // cyan: party hat, fireworks
+        "L": Color(hex: 0xD2783C), // terracotta: diya, door
+        "G": Color(hex: 0x9E9E9E), // grey: battery
+        "Z": Color(hex: 0xFF8A3D), // orange flame
     ]
 
     // 16 x 16. Rows 6...10 are the face and get swapped per mood.
@@ -71,6 +77,135 @@ enum PetSprites {
         head + (faces[mood] ?? faces[.idle]!) + body
     }
 
+    /// Height of the space above the head reserved for hats.
+    static let hatRows = 4
+
+    /// 16 x 20 canvas: 4 rows of headroom + the 16 x 16 dog, with an optional
+    /// hat painted over the top. Always the same size, so nothing jumps.
+    static func dog(_ mood: PetMood, hat: Hat?) -> [String] {
+        let blank = String(repeating: ".", count: 16)
+        var rows = Array(repeating: blank, count: hatRows) + dog(mood)
+        if let hat {
+            for (i, row) in hatSprite(hat).enumerated() where i < rows.count {
+                rows[i] = overlay(row, onto: rows[i])
+            }
+        }
+        return rows
+    }
+
+    private static func overlay(_ top: String, onto base: String) -> String {
+        String(zip(top, base).map { t, b in t == "." ? b : t })
+    }
+
+    static func hatSprite(_ hat: Hat) -> [String] {
+        switch hat {
+        case .santa: return santaHat
+        case .party: return partyHat
+        }
+    }
+
+    // Hats cover rows 0...4 (row 4 is the top of the head).
+    static let santaHat: [String] = [
+        "...........WW...",
+        ".......XXXXWW...",
+        ".....XXXXXXX....",
+        "....XXXXXXXXX...",
+        "...WWWWWWWWWW...",
+    ]
+
+    static let partyHat: [String] = [
+        ".......Y........",
+        ".......C........",
+        "......CYC.......",
+        ".....YCYCY......",
+        "....CYCYCYC.....",
+    ]
+
+    static func sprite(_ accessory: Accessory) -> [String] {
+        switch accessory {
+        case .heart: return heart
+        case .zzz: return zzz
+        case .bone: return bone
+        case .bolt: return bolt
+        case .battery: return battery
+        case .house: return house
+        case .sun: return sun
+        case .paw: return paw
+        case .star: return star
+        case .diya: return diya
+        case .fireworks: return fireworks
+        }
+    }
+
+    static let bolt: [String] = [
+        "..YY",
+        ".YY.",
+        "YYYY",
+        ".YY.",
+        "YY..",
+    ]
+
+    static let battery: [String] = [
+        "GGGGGGG.",
+        "GX....GG",
+        "GX....GG",
+        "GGGGGGG.",
+    ]
+
+    static let house: [String] = [
+        "...X...",
+        "..XXX..",
+        ".XXXXX.",
+        "XXXXXXX",
+        ".WWLWW.",
+        ".WWLWW.",
+    ]
+
+    static let sun: [String] = [
+        "Y..Y..Y",
+        ".YYYYY.",
+        ".YYYYY.",
+        "YYYYYYY",
+        ".YYYYY.",
+        ".YYYYY.",
+        "Y..Y..Y",
+    ]
+
+    static let paw: [String] = [
+        "N.N.N",
+        ".....",
+        ".NNN.",
+        "NNNNN",
+        ".NNN.",
+    ]
+
+    static let star: [String] = [
+        "..Y..",
+        ".YYY.",
+        "YYYYY",
+        ".YYY.",
+        ".Y.Y.",
+    ]
+
+    static let diya: [String] = [
+        "...Y...",
+        "..YZY..",
+        "...Z...",
+        "LLLLLLL",
+        ".LLLLL.",
+        "..LLL..",
+    ]
+
+    static let fireworks: [String] = [
+        "Y..C..Y",
+        ".Y.C.Y.",
+        "..YXY..",
+        "CCCXCCC",
+        "..YXY..",
+        ".Y.C.Y.",
+        "Y..C..Y",
+    ]
+
     static let heart: [String] = [
         ".RR.RR.",
         "RRRRRRR",
@@ -97,14 +232,6 @@ enum PetSprites {
         "WW....WW",
     ]
 
-    static func accessory(_ mood: PetMood) -> [String]? {
-        switch mood {
-        case .idle: return nil
-        case .sleepy: return zzz
-        case .hungry: return bone
-        case .happy: return heart
-        }
-    }
 }
 
 /// Draws a sprite crisply at any size: one filled path per colour, every
@@ -150,22 +277,47 @@ private struct PixelLayer: Shape {
     }
 }
 
-/// The dog plus its mood accessory (heart / zzz / bone) floating top-right.
+/// The dog in a pose: face, hat, trick rotation, plus its accessory (heart,
+/// zzz, bone, bolt, house…) floating top-right and an optional speech bubble.
 struct PetSpriteView: View {
-    let mood: PetMood
+    let pose: PetPose
     var showAccessory = true
 
+    init(pose: PetPose, showAccessory: Bool = true) {
+        self.pose = pose
+        self.showAccessory = showAccessory
+    }
+
+    init(mood: PetMood, showAccessory: Bool = true) {
+        self.pose = PetPose(face: mood, hat: nil, accessory: PetState.accessory(for: mood), label: mood.label)
+        self.showAccessory = showAccessory
+    }
+
     var body: some View {
-        PixelArtView(rows: PetSprites.dog(mood))
-            .overlay(alignment: .topTrailing) {
-                if showAccessory, let acc = PetSprites.accessory(mood) {
-                    GeometryReader { geo in
-                        PixelArtView(rows: acc)
-                            .frame(width: geo.size.width * 0.4, height: geo.size.height * 0.4)
-                            .offset(x: geo.size.width * 0.72, y: -geo.size.height * 0.12)
-                    }
+        GeometryReader { geo in
+            let w = geo.size.width, h = geo.size.height
+            ZStack(alignment: .topLeading) {
+                PixelArtView(rows: PetSprites.dog(pose.face, hat: pose.hat))
+                    .scaleEffect(x: pose.flipped ? -1 : 1, y: 1)
+                    .rotationEffect(.degrees(pose.rotation))
+                    .frame(width: w, height: h)
+                if showAccessory, let acc = pose.accessory {
+                    PixelArtView(rows: PetSprites.sprite(acc))
+                        .frame(width: w * 0.36, height: h * 0.3)
+                        .offset(x: w * 0.74, y: -h * 0.04)
+                }
+                if showAccessory, let bubble = pose.bubble {
+                    Text(bubble)
+                        .font(.system(size: max(8, w * 0.16), weight: .black, design: .monospaced))
+                        .foregroundStyle(.black)
+                        .padding(.horizontal, 3)
+                        .background(RoundedRectangle(cornerRadius: 3).fill(Color.white))
+                        .fixedSize()
+                        .offset(x: w * 0.55, y: -h * 0.02)
                 }
             }
+        }
+        .aspectRatio(16.0 / 20.0, contentMode: .fit)
     }
 }
 
