@@ -118,7 +118,13 @@ final class PetViewModel: ObservableObject {
     /// Lets the on-device Apple Intelligence voice (if available) rephrase
     /// the dog's current thought.
     func think() async {
-        guard aiAvailable else { return }
+        // The on-device model is the heaviest thing IslandPet does: at most
+        // one new thought every 30 minutes, and none in Battery saver.
+        let lastKey = "lastAIThought"
+        let last = UserDefaults.standard.double(forKey: lastKey)
+        guard aiAvailable, !PowerSaver.on,
+              Date().timeIntervalSince1970 - last > 30 * 60 else { return }
+        UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: lastKey)
         let snapshot = PetEngine.current()
         guard let line = await PetVoice.thought(for: snapshot, at: .now) else { return }
         pet = await PetEngine.apply(spontaneous: false) { pet, now in
@@ -137,11 +143,12 @@ final class PetViewModel: ObservableObject {
 
         let facts = PetJournal.facts(for: day, events: events)
         var text = PetJournal.templateDiary(facts, name: pet.name)
-        if !isToday, !facts.isEmpty,
+        let useAI = !PowerSaver.on
+        if !isToday, !facts.isEmpty, useAI,
            let ai = await PetVoice.diary(name: pet.name, facts: PetJournal.factLines(facts)) {
             text = ai
         }
-        if !isToday {
+        if !isToday, useAI || facts.isEmpty {
             diaries[key] = text
             PetStore.write(diaries, "diary.json")
         }
@@ -174,7 +181,18 @@ final class PetViewModel: ObservableObject {
         }
     }
 
-    @Published var liveSongSync = MusicSync.enabled
+    @Published var liveSongSync = UserDefaults.standard.bool(forKey: MusicSync.enabledKey)
+
+    // MARK: Battery saver
+
+    @Published var batterySaver = PowerSaver.userOn
+
+    func setBatterySaver(_ on: Bool) {
+        UserDefaults.standard.set(on, forKey: PowerSaver.key)
+        batterySaver = on
+        if PowerSaver.on { MusicSync.stop() } else { MusicSync.start() }
+        scheduleRefresh()
+    }
 
     /// Update the island the moment the song changes (while the app is open,
     /// or in the background too when Live song sync is on).

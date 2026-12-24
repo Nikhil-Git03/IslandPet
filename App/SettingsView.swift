@@ -48,10 +48,24 @@ struct SettingsView: View {
                         Toggle("Live song sync", isOn: Binding(get: { model.liveSongSync },
                                                                set: { model.setLiveSongSync($0) }))
                             .tint(Theme.fur)
-                        Text("Follows every skip, even from the Lock Screen. While Apple Music plays, IslandPet stays awake in the background by mixing in silent audio (it never pauses your music). Uses a little extra battery; sleeps 2 min after the music stops.")
+                        Text("Follows every skip, even from the Lock Screen. While Apple Music plays, IslandPet stays awake in the background by mixing in silent audio (it never pauses your music). This is the one setting that uses noticeable battery: leave it off unless you skip songs from the Lock Screen a lot. Sleeps 30 s after the music stops and pauses in Battery saver.")
                             .font(Theme.mono(.caption2))
                             .foregroundStyle(.secondary)
                     }
+                }
+
+                Card("Battery saver") {
+                    Toggle("Battery saver", isOn: Binding(get: { model.batterySaver },
+                                                          set: { model.setBatterySaver($0) }))
+                        .tint(Theme.fur)
+                    if PowerSaver.lowPowerMode {
+                        Label("On automatically: iPhone Low Power Mode is on", systemImage: "battery.25")
+                            .font(Theme.mono(.caption, .bold))
+                            .foregroundStyle(.yellow)
+                    }
+                    Text("Pauses Live song sync, Apple Intelligence thoughts and the idle animation, and checks in less often. Feeding, playing, senses, the song in the island and Lost & found keep working. Turns on by itself whenever Low Power Mode is on.")
+                        .font(Theme.mono(.caption2))
+                        .foregroundStyle(.secondary)
                 }
 
                 Card("Lost & found") {

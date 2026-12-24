@@ -39,7 +39,8 @@ struct PetTab: View {
     @State private var postcard: UIImage?
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { timeline in
+        // The screen refreshes every 30 s; only the little dog bobs every second.
+        TimelineView(.periodic(from: .now, by: 30)) { timeline in
             let now = timeline.date
             let pose = model.pet.pose(at: now)
             ScrollView {
@@ -79,13 +80,16 @@ struct PetTab: View {
 
     private func stage(pose: PetPose, now: Date) -> some View {
         // Gentle 2-frame bob in the app (the island itself is static).
-        let up = Int(now.timeIntervalSince1970) % 2 == 0
+        // Battery saver keeps the dog still.
         return VStack(spacing: 10) {
-            PetSpriteView(pose: pose)
-                .frame(width: 150, height: 188)
-                .offset(y: up ? -3 : 3)
-                .animation(.easeInOut(duration: 0.5), value: up)
-                .frame(height: 200)
+            TimelineView(.periodic(from: .now, by: PowerSaver.on ? 3600 : 1)) { tick in
+                let up = !PowerSaver.on && Int(tick.date.timeIntervalSince1970) % 2 == 0
+                PetSpriteView(pose: pose)
+                    .frame(width: 150, height: 188)
+                    .offset(y: up ? -3 : 3)
+                    .animation(.easeInOut(duration: 0.5), value: up)
+            }
+            .frame(height: 200)
             Text(pose.label.uppercased())
                 .font(Theme.mono(.caption, .bold))
                 .foregroundStyle(Theme.fur)

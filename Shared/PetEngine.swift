@@ -57,21 +57,36 @@ enum PetStore {
     }
 }
 
+/// The event history, kept in memory after the first read so each update
+/// doesn't re-read and re-parse the whole file (saves battery).
 enum EventLog {
     private static let file = "events.json"
     private static let maxEvents = 1500
+    private static let lock = NSLock()
+    private static var cache: [PetEvent]?
 
-    static func all() -> [PetEvent] { PetStore.read([PetEvent].self, file) ?? [] }
+    static func all() -> [PetEvent] {
+        lock.lock(); defer { lock.unlock() }
+        if let cache { return cache }
+        let loaded = PetStore.read([PetEvent].self, file) ?? []
+        cache = loaded
+        return loaded
+    }
 
     static func append(_ event: PetEvent) {
         var events = all()
         events.append(event)
         if events.count > maxEvents { events.removeFirst(events.count - maxEvents) }
+        lock.lock(); cache = events; lock.unlock()
         PetStore.write(events, file)
     }
 
     static func last(_ kind: PetEventKind) -> PetEvent? {
         all().last { $0.kind == kind }
+    }
+
+    static func resetCache() {
+        lock.lock(); cache = nil; lock.unlock()
     }
 }
 
@@ -212,10 +227,28 @@ enum PetEngine {
         ActivityContent(state: .init(pet: pet), staleDate: pet.nextMoodChange(after: .now))
     }
 
+    /// Updates the island only when something you could see actually changed.
+    /// Hunger drifting on its own doesn't count (the island computes it from
+    /// the time), so routine wake-ups cost no redraw.
     static func push(_ pet: PetState) async {
+        let now = Date()
         for activity in activities {
+            if looksSame(activity.content.state.pet, pet, at: now),
+               activity.content.staleDate == pet.nextMoodChange(after: now) {
+                continue
+            }
             await activity.update(content(for: pet))
         }
+    }
+
+    private static func looksSame(_ a: PetState, _ b: PetState, at now: Date) -> Bool {
+        func normalized(_ p: PetState) -> PetState {
+            var s = p.settled(at: now)
+            s.hunger = s.hunger.rounded()
+            s.happiness = s.happiness.rounded()
+            return s
+        }
+        return normalized(a) == normalized(b)
     }
 
     /// Re-renders the activity with the current time (used by background refresh).
@@ -254,7 +287,21 @@ enum PetEngine {
             await activity.end(nil, dismissalPolicy: .immediate)
         }
         PetStore.eraseAll()
+        EventLog.resetCache()
         await PetNotifier.cancelAll()
         save(.newborn())
     }
+}
+
+// MARK: - Battery saver
+
+/// Battery saver: on when you turn it on in Settings, or automatically while
+/// iPhone Low Power Mode is on. It pauses Live song sync, Apple Intelligence
+/// thoughts and the app's idle animation, and asks iOS for fewer background
+/// refreshes. Senses, care buttons and the island keep working.
+enum PowerSaver {
+    static let key = "batterySaver"
+    static var userOn: Bool { UserDefaults.standard.bool(forKey: key) }
+    static var lowPowerMode: Bool { ProcessInfo.processInfo.isLowPowerModeEnabled }
+    static var on: Bool { userOn || lowPowerMode }
 }

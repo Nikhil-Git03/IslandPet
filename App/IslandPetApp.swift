@@ -41,7 +41,8 @@ struct IslandPetApp: App {
 
 func scheduleRefresh() {
     let request = BGAppRefreshTaskRequest(identifier: refreshTaskID)
-    request.earliestBeginDate = Date(timeIntervalSinceNow: 30 * 60)
+    // Hourly is plenty (hunger animates on its own); every 3 h in Battery saver.
+    request.earliestBeginDate = Date(timeIntervalSinceNow: PowerSaver.on ? 3 * 3600 : 3600)
     try? BGTaskScheduler.shared.submit(request)
 }
 

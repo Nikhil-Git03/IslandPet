@@ -13,7 +13,8 @@ import MediaPlayer
 @MainActor
 enum MusicSync {
     static let enabledKey = "liveSongSync"
-    static var enabled: Bool { UserDefaults.standard.bool(forKey: enabledKey) }
+    /// Off while Battery saver or Low Power Mode is on.
+    static var enabled: Bool { UserDefaults.standard.bool(forKey: enabledKey) && !PowerSaver.on }
     static var isAwake: Bool { engine != nil }
 
     /// Called after every update so the app screen can refresh.
@@ -31,15 +32,31 @@ enum MusicSync {
 
     /// Start watching Apple Music (safe to call often).
     static func start() {
+        watchPowerMode()
         guard NowPlayingReader.authorized else { return }
         NowPlayingReader.startObserving { check() }
         check()
         guard enabled, pollTask == nil else { return }
-        // A light poll as a backup for missed notifications.
+        // Song changes arrive as notifications; this slow poll is only a
+        // backup for a missed one, and stops when sync turns off.
         pollTask = Task { @MainActor in
             while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: 5_000_000_000)
+                try? await Task.sleep(nanoseconds: 30_000_000_000)
+                if !enabled { stop(); return }
                 if isAwake { check() }
+            }
+        }
+    }
+
+    private static var powerObserver: NSObjectProtocol?
+
+    /// Low Power Mode on → stop following live; off → pick it back up.
+    private static func watchPowerMode() {
+        guard powerObserver == nil else { return }
+        powerObserver = NotificationCenter.default.addObserver(
+            forName: .NSProcessInfoPowerStateDidChange, object: nil, queue: .main) { _ in
+            Task { @MainActor in
+                if enabled { start() } else { stop() }
             }
         }
     }
@@ -55,13 +72,14 @@ enum MusicSync {
         let np = NowPlayingReader.read()
         let playing = np?.isPlaying ?? false
 
+        if !enabled, isAwake { keepAwake(false) }   // Battery saver / Low Power Mode turned on
         if enabled {
             if playing {
                 pausedSince = nil
                 keepAwake(true)
             } else if isAwake {
                 if pausedSince == nil { pausedSince = Date() }
-                if let since = pausedSince, Date().timeIntervalSince(since) > 120 { keepAwake(false) }
+                if let since = pausedSince, Date().timeIntervalSince(since) > 30 { keepAwake(false) }
             }
         }
 
